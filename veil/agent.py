@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 
@@ -94,6 +95,15 @@ def _resolve(obj, gw: Gateway):
 
 def run_scripted(prompt: str, plan: list[dict], final: str, gw: Gateway) -> dict:
     gw.ingest_user(prompt)
+    parked = []
     for step in plan:
-        gw.call_tool(step["tool"], _resolve(step["args"], gw))
+        out = gw.call_tool(step["tool"], _resolve(step["args"], gw))
+        try:
+            res = json.loads(out)
+        except ValueError:
+            continue
+        if isinstance(res, dict) and res.get("status") == "pending_human_approval":
+            parked.append((step["tool"], res["approval_id"]))
+    if parked:  # like a real agent following Veil's note: say it is queued, don't claim it happened
+        final = " ".join(f"'{t}' is waiting for a human to approve it ({a}); it hasn't run yet." for t, a in parked)
     return {"session": gw.session_id, "final": gw.finalize(_resolve(final, gw)), "events": gw.audit.events}
