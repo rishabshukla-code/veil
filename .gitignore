@@ -13,8 +13,6 @@ runs/
 *.db-wal
 *.db-shm
 
-# Screenshots in progress (add when final)
-video_assets/
 
 # Python
 __pycache__/

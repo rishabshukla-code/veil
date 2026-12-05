@@ -93,12 +93,16 @@ def main() -> None:
         shot(page.locator("#inbox"), "05_inbox_pending.png")
 
         sign_in(page, k["sam"])
-        page.locator(".col").nth(1).locator(".approvals button", has_text="Approve").click()
+        # Buttons are role-aware: they appear in the inbox once an approver is signed in.
+        page.locator("#inbox .appr button", has_text="Approve").first.click()
         page.wait_for_function("document.querySelectorAll('.col')[1].innerText.includes('approved by sam')")
         page.wait_for_timeout(500)
-        shot(page.locator(".col").nth(1), "06_approved.png", max_h=1100)
+        col = page.locator(".col").nth(1)
+        col.scroll_into_view_if_needed()
+        top, last = col.bounding_box(), col.locator(".section").last.bounding_box()
+        shot(col, "06_approved.png", max_h=int(last["y"] + last["height"] - top["y"]))  # crop the empty tail
 
-        tests = subprocess.run([str(ROOT / ".venv/Scripts/python"), "-m", "pytest", "-v", "-p", "no:cacheprovider"],
+        tests = subprocess.run([str(ROOT / ".venv/Scripts/python"), "-m", "pytest", "-v", "-o", "addopts=", "-p", "no:cacheprovider"],
                                cwd=ROOT, capture_output=True, text=True).stdout
         lines = [l.split("::", 1)[-1] for l in tests.splitlines() if " PASSED" in l or " FAILED" in l]
         summary = [l for l in tests.splitlines() if " passed" in l or " failed" in l][-1:]
