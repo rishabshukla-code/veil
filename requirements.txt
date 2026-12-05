@@ -1,0 +1,7 @@
+# Runtime (pinned; upgrade deliberately and re-run the tests and evals)
+anthropic==2.17.0
+fastapi==0.165.1
+uvicorn==0.55.0
+PyYAML==6.0.4
+mcp==2.3.0
+jsonschema==4.26.0

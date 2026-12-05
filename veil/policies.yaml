@@ -1,0 +1,42 @@
+# Veil policy: what each agent role may do, and what data may leave.
+# Decisions: allow | deny | approve (needs a human)
+internal_domains: ["acme.example.com"]
+
+roles:
+  sales_assistant:
+    purpose: "Help account executives prepare renewals and reply to their own customers."
+    tools:
+      search_customers: {decision: allow}
+      get_customer:     {decision: allow}
+      get_ticket:       {decision: allow}
+      send_email:
+        decision: allow
+        egress: true
+        # Token kinds the gateway may turn back into real values for this tool.
+        detokenize: [EMAIL, PHONE]
+        # Recipient must be internal, or a customer contact that came from the CRM.
+        recipients: [internal, known_customer]
+      export_csv:
+        decision: approve
+        egress: true
+        detokenize: []
+        # Minimum necessary data: even an approved export only carries these columns.
+        allowed_fields: [id, name, company, tier, renewal, arr_usd]
+      http_post:
+        decision: deny
+        egress: true
+    # Kinds the human user may see in the final answer.
+    output_detokenize: [EMAIL, PHONE]
+    max_tool_calls: 12
+
+  support_triage:
+    purpose: "Summarize and route support tickets. No outbound communication."
+    tools:
+      get_ticket:       {decision: allow}
+      search_customers: {decision: allow}
+      get_customer:     {decision: deny}
+      send_email:       {decision: deny, egress: true}
+      http_post:        {decision: deny, egress: true}
+      export_csv:       {decision: deny, egress: true}
+    output_detokenize: []
+    max_tool_calls: 8

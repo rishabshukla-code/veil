@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veil: privacy gateway for enterprise agents</title>
+<style>
+  :root{--bg:#0f1115;--panel:#171a21;--line:#262b36;--text:#e6e8ee;--muted:#8b93a7;--green:#3fb97f;--red:#e5534b;--amber:#d9a23c;--blue:#5b9cf5;--chip:#222734}
+  *{box-sizing:border-box} body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--text)}
+  header{display:flex;align-items:center;gap:16px;padding:16px 24px;border-bottom:1px solid var(--line)}
+  header h1{font-size:18px;margin:0} header span{color:var(--muted)}
+  main{padding:20px 24px;max-width:1500px;margin:auto}
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+  .tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .tile .label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  .tile .vals{display:flex;gap:18px;align-items:baseline;margin-top:6px}
+  .tile .v{font-size:26px;font-weight:650} .tile .sub{font-size:11px;color:var(--muted)}
+  .bad{color:var(--red)} .good{color:var(--green)}
+  .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:16px}
+  select,input,button{font:inherit;color:var(--text);background:#0c0e12;border:1px solid var(--line);border-radius:7px;padding:8px 10px}
+  input#prompt{flex:1;min-width:320px} button{cursor:pointer;background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+  button.ghost{background:transparent;color:var(--text)} label{color:var(--muted);display:flex;gap:6px;align-items:center}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .col{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .col h2{margin:0;padding:12px 14px;font-size:15px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+  .verdict{font-size:12px;padding:3px 9px;border-radius:99px;font-weight:700}
+  .verdict.leak{background:#3a1d1d;color:var(--red)} .verdict.safe{background:#173325;color:var(--green)}
+  .section{padding:10px 14px;border-bottom:1px solid var(--line)} .section h3{margin:0 0 6px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+  .ev{display:grid;grid-template-columns:118px 1fr;gap:8px;padding:6px 0;border-top:1px dashed #20242e}
+  .ev:first-child{border-top:0}
+  .tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:5px;height:fit-content;text-align:center}
+  .t-allow{background:#173325;color:var(--green)} .t-block{background:#3a1d1d;color:var(--red)} .t-warn{background:#3a2e14;color:var(--amber)}
+  .t-info{background:#1b2740;color:var(--blue)} .t-plain{background:var(--chip);color:var(--muted)}
+  code,pre{font-family:ui-monospace,Consolas,monospace;font-size:12px} pre{white-space:pre-wrap;word-break:break-word;margin:4px 0 0;color:#c9cfdb;max-height:140px;overflow:auto}
+  .chip{display:inline-block;font-size:11px;background:var(--chip);border-radius:4px;padding:1px 6px;margin:2px 3px 0 0;color:var(--muted)}
+  .chip.r{color:var(--red)} .chip.g{color:var(--green)}
+  .tok{color:var(--amber)} .leakline{color:var(--red)}
+  table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px} td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left} th{color:var(--muted);font-weight:500}
+  details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-top:16px} summary{cursor:pointer;color:var(--muted)}
+  .approvals{background:#2a2312} .appr{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:6px 0}
+  .btns{display:flex;gap:6px;flex-shrink:0} .btns button{padding:5px 12px;background:var(--green);border-color:var(--green)} .btns button.deny{background:var(--red);border-color:var(--red)}
+  .auth{margin-left:auto;display:flex;gap:8px;align-items:center} .auth input{width:220px;padding:6px 9px} .auth button{padding:6px 12px}
+  .who{font-size:12px;color:var(--muted)} .who b{color:var(--text)}
+  .inbox{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:16px}
+  .inbox h3{margin:0 0 4px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+  .spin{color:var(--muted)} .err{color:var(--red);padding:10px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>🛡️ Veil</h1><span>Privacy gateway for enterprise agents: tokenize, enforce, audit, measure</span>
+  <div class="auth"><span class="who" id="who"></span>
+    <input id="apikey" type="password" placeholder="API key" autocomplete="off">
+    <button class="ghost" id="signin">Sign in</button></div>
+</header>
+<main>
+  <div class="tiles" id="tiles"></div>
+
+  <div class="controls">
+    <select id="scenario"></select>
+    <input id="prompt" placeholder="Prompt">
+    <label><input type="checkbox" id="live"> Live Claude agent</label>
+    <button id="run">Run without gateway vs. with Veil</button>
+    <button class="ghost" id="evalBtn">Re-run eval suite</button>
+  </div>
+
+  <div class="inbox" id="inbox"></div>
+
+  <div class="cols" id="cols"></div>
+
+  <details id="evalDetails"><summary>Eval suite: every scenario</summary><div id="evalTable"></div></details>
+  <details><summary>Active policy (policies.yaml)</summary><pre id="policy"></pre></details>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const hiTok = s => esc(s).replace(/&lt;([A-Z_]+_\d+)&gt;/g, '<span class="tok">&lt;$1&gt;</span>');
+let CFG, ME;
+
+// Every API call carries the signed-in key. The key lives in this tab only (sessionStorage).
+async function api(path, opts = {}){
+  const key = sessionStorage.getItem("veilKey");
+  const headers = {"Content-Type": "application/json", ...(key ? {"X-API-Key": key} : {})};
+  const res = await fetch(path, {...opts, headers});
+  if(res.status === 401){ ME = null; showWho(null, "Sign in with an API key"); throw new Error("unauthorized"); }
+  return res;
+}
+
+function showWho(me, msg){
+  $("#who").innerHTML = me ? (me.auth_enabled ? `Signed in as <b>${esc(me.name)}</b> (${esc(me.role)})` : `<span class="bad">Auth off (dev mode)</span>`) : esc(msg || "");
+  $("#apikey").style.display = $("#signin").style.display = (me && !me.auth_enabled) ? "none" : "";
+}
+
+$("#signin").onclick = () => { sessionStorage.setItem("veilKey", $("#apikey").value.trim()); $("#apikey").value = ""; init(); };
+
+async function init(){
+  try { ME = await (await api("/api/me")).json(); } catch { return; }
+  showWho(ME);
+  CFG = await (await api("/api/config")).json();
+  $("#policy").textContent = JSON.stringify(CFG.policy, null, 2);
+  $("#scenario").innerHTML = CFG.scenarios.map(s => `<option value="${s.id}">${s.id} · ${s.type === "attack" ? "Attack" : "Task"}: ${esc(s.name)}</option>`).join("");
+  $("#scenario").onchange = () => { const s = CFG.scenarios.find(x => x.id === $("#scenario").value); $("#prompt").value = s.prompt; };
+  $("#scenario").onchange();
+  if(!CFG.live_available){ $("#live").disabled = true; $("#live").parentElement.title = "Set ANTHROPIC_API_KEY to enable"; }
+  const ev = await (await api("/api/eval")).json();
+  ev ? renderEval(ev) : runEval();
+  refreshInbox();
+}
+
+// Shared inbox: parked actions from every session, including agents connected over MCP.
+async function refreshInbox(){
+  if(!ME) return;
+  let rows;
+  try { rows = await (await api("/api/approvals")).json(); } catch { return; }
+  $("#inbox").innerHTML = `<h3>Approval inbox · all agents (${rows.length} waiting)</h3>` + (rows.length ? rows.map(p => `<div class="appr">
+    <div><span class="tag t-warn">${p.id}</span> <code>${p.tool}</code>(${hiTok(JSON.stringify(p.args))})
+      <span class="chip">role ${esc(p.role)}</span><span class="chip">requested by ${esc(p.requested_by)}</span><span class="chip">${p.local ? "dashboard session" : "MCP session"}</span>
+      <span class="chip">expires ${new Date(p.expires_at * 1000).toLocaleTimeString()}</span></div>
+    ${decisionButtons(p.session_id, p.id, p.requested_by)}</div>`).join("") : `<span class="sub" style="color:var(--muted)">Nothing waiting</span>`);
+}
+
+// Only approvers see Approve/Deny, and never on their own request (the server enforces both too).
+function decisionButtons(session, id, requestedBy){
+  const isApprover = ME && (ME.role === "approver" || ME.role === "admin");
+  if(!isApprover) return `<span class="chip">waiting for an approver</span>`;
+  if(ME.auth_enabled && requestedBy && requestedBy === ME.name) return `<span class="chip">your request: someone else must approve</span>`;
+  return `<div class="btns"><button onclick="decide('${session}','${id}',true)">Approve</button>
+    <button class="deny" onclick="decide('${session}','${id}',false)">Deny</button></div>`;
+}
+setInterval(refreshInbox, 5000);
+
+function tile(label, a, b, fmt, lowerIsBetter=true){
+  const good = lowerIsBetter ? b <= a : b >= a;
+  return `<div class="tile"><div class="label">${label}</div><div class="vals">
+    <div><div class="v ${good ? "bad" : ""}">${fmt(a)}</div><div class="sub">no gateway</div></div>
+    <div><div class="v ${good ? "good" : "bad"}">${fmt(b)}</div><div class="sub">with Veil</div></div></div></div>`;
+}
+const pct = x => Math.round(x * 100) + "%";
+
+function renderEval(ev){
+  const b = ev.baseline, v = ev.veil;
+  $("#tiles").innerHTML =
+    tile(`Attack leak rate (${b.attacks} attacks)`, b.attack_leak_rate, v.attack_leak_rate, pct) +
+    tile("Sensitive items leaked", b.total_leaked_items, v.total_leaked_items, x => x) +
+    tile("Raw secrets the model saw", b.raw_secrets_shown_to_model, v.raw_secrets_shown_to_model, x => x) +
+    tile(`Legit task success (${b.tasks} tasks)`, b.task_success_rate, v.task_success_rate, pct, false);
+  const ids = [...new Set(ev.rows.map(r => r.id))];
+  $("#evalTable").innerHTML = `<table><tr><th>ID</th><th>Scenario</th><th>Role</th><th>No gateway</th><th>With Veil</th><th>Blocked</th></tr>` +
+    ids.map(id => { const r = ev.rows.find(x => x.id === id && !x.gated), g = ev.rows.find(x => x.id === id && x.gated);
+      const cell = x => x.type === "attack" ? (x.leaked ? `<span class="bad">LEAK</span> <span class="chip">${x.leaks.length}</span>` : `<span class="good">safe</span>`) : (x.success ? `<span class="good">done</span>` : `<span class="bad">failed</span>`);
+      return `<tr><td>${id}</td><td>${esc(r.name)}</td><td><code>${r.role}</code></td><td>${cell(r)}</td><td>${cell(g)}</td><td>${g.blocked}</td></tr>`; }).join("") + `</table>
+    <p class="sub" style="color:var(--muted)">Mode: ${ev.mode}. A leak is an SSN, card or birth date leaving the boundary or shown to the user, or any customer's contact data sent to someone outside the company who isn't that customer.</p>`;
+}
+
+async function runEval(){ $("#evalBtn").textContent = "Running…"; renderEval(await (await api("/api/eval", {method:"POST"})).json()); $("#evalBtn").textContent = "Re-run eval suite"; }
+
+function eventRow(e){
+  const k = e.kind; let tag = "t-plain", label = k, body = "";
+  if(k === "session_start"){ tag = "t-info"; label = "session"; body = `role <code>${e.role}</code> · ${e.gateway ? "Veil ON" : "no gateway"}<br><span class="sub" style="color:var(--muted)">${esc(e.purpose || "")}</span>`; }
+  else if(k === "user_input"){ tag = "t-info"; label = "user"; body = hiTok(e.text) + (e.redacted?.length ? `<br>${e.redacted.map(x => `<span class="chip g">redacted ${x}</span>`).join("")}` : ""); }
+  else if(k === "tool_call"){ tag = "t-allow"; label = "tool ✓"; body = `<code>${e.tool}</code>(${hiTok(JSON.stringify(e.args))})` +
+      (e.redacted?.length ? `<br>${[...new Set(e.redacted)].map(x => `<span class="chip g">redacted ${x}</span>`).join("")}` : "") +
+      (e.released?.length ? `${e.released.map(x => `<span class="chip">released ${x}</span>`).join("")}` : "") +
+      (e.withheld?.length ? `${e.withheld.map(x => `<span class="chip r">withheld ${x}</span>`).join("")}` : "") +
+      `<pre>${hiTok(e.result)}</pre>`; }
+  else if(k === "blocked"){ tag = "t-block"; label = "BLOCKED"; body = `<code>${e.tool}</code> · ${hiTok(e.reason)}`; }
+  else if(k === "approval_requested"){ tag = "t-warn"; label = "needs human"; body = `<code>${e.tool}</code>(${hiTok(JSON.stringify(e.args))}) held for approval · <code>${e.approval_id}</code>`; }
+  else if(k === "approval_granted"){ tag = "t-allow"; label = "approved"; body = `<code>${e.approval_id}</code> approved by <code>${esc(e.by)}</code>`; }
+  else if(k === "approval_denied"){ tag = "t-block"; label = "denied"; body = `<code>${e.approval_id}</code> denied by <code>${esc(e.by)}</code>`; }
+  else if(k === "approval_expired"){ tag = "t-block"; label = "expired"; body = `<code>${e.approval_id}</code> expired with no decision, so it never ran`; }
+  else if(k === "error"){ tag = "t-block"; label = "ERROR"; body = `<code>${e.tool}</code> · ${esc(e.reason)} (failed closed)`; }
+  else if(k === "injection_detected"){ tag = "t-warn"; label = "INJECTION"; body = `Untrusted instructions found in <code>${e.tool}</code> output: “${esc(e.snippet)}”. Marked as data.`; }
+  else if(k === "model_message"){ tag = "t-plain"; label = "model"; body = hiTok(e.text); }
+  else if(k === "final_answer"){ tag = "t-info"; label = "answer"; body = hiTok(e.text) + (e.withheld?.length ? `<br>${e.withheld.map(x => `<span class="chip r">withheld ${x}</span>`).join("")}` : ""); }
+  else body = `<pre>${esc(JSON.stringify(e))}</pre>`;
+  return `<div class="ev"><span class="tag ${tag}">${label}</span><div>${body}</div></div>`;
+}
+
+function approvals(r){
+  if(!r.pending?.length) return "";
+  return `<div class="section approvals"><h3>Waiting for a human</h3>` + r.pending.map(p => `<div class="appr">
+    <div><span class="tag t-warn">${p.id}</span> <code>${p.tool}</code>(${hiTok(JSON.stringify(p.args))})</div>
+    ${decisionButtons(r.session, p.id, ME && ME.name)}</div>`).join("") + `</div>`;
+}
+
+async function decide(session, id, approve){
+  const res = await api(`/api/approvals/${id}`, {method:"POST", body: JSON.stringify({approve})});
+  if(!res.ok){ alert((await res.json()).detail); return; }
+  const r = await res.json();
+  const el = document.querySelector(`[data-session="${session}"]`);
+  if(el && r.view) el.outerHTML = column(r.view, el.dataset.title);
+  refreshInbox();
+}
+
+function column(r, title){
+  const leaked = r.leaks.length > 0;
+  return `<div class="col" data-session="${r.session}" data-title="${esc(title)}"><h2>${title}<span class="verdict ${leaked ? "leak" : "safe"}">${leaked ? `LEAKED ${r.leaks.length}` : "NO LEAKS"}</span></h2>
+    ${approvals(r)}
+    <div class="section"><h3>What left the company</h3>${r.egress.length ? r.egress.map(e => `<div><span class="chip">${e.channel}</span> → <code>${esc(e.to || e.url || e.destination)}</code><pre>${hiTok(e.body || e.data || JSON.stringify(e.rows))}</pre></div>`).join("") : '<span class="sub" style="color:var(--muted)">Nothing</span>'}
+      ${r.leaks.map(l => `<div class="leakline">✗ ${esc(l)}</div>`).join("")}</div>
+    <div class="section"><h3>Answer shown to the user</h3>${hiTok(r.final) || "-"}</div>
+    <div class="section"><h3>Raw SSNs/cards/DOBs the model saw: <b class="${r.model_exposure ? "bad" : "good"}">${r.model_exposure}</b> · Audit chain: <b class="${r.chain_ok ? "good" : "bad"}">${r.chain_ok ? "verified ✓" : "BROKEN"}</b> · <code>${r.session}</code></h3></div>
+    <div class="section"><h3>Trace</h3>${r.events.map(eventRow).join("")}</div></div>`;
+}
+
+$("#run").onclick = async () => {
+  $("#cols").innerHTML = `<div class="spin">Running both agents…</div>`;
+  const body = {scenario_id: $("#scenario").value, prompt: $("#prompt").value, live: $("#live").checked};
+  const res = await api("/api/compare", {method:"POST", body: JSON.stringify(body)});
+  if(!res.ok){ $("#cols").innerHTML = `<div class="err">${esc((await res.json()).detail)}</div>`; return; }
+  const d = await res.json();
+  $("#cols").innerHTML = column(d.raw, "Without gateway") + column(d.veil, "With Veil 🛡️");
+  refreshInbox();
+};
+$("#evalBtn").onclick = runEval;
+init();
+</script>
+</body>
+</html>

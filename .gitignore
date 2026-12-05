@@ -1,0 +1,21 @@
+# Separate project that lives in this folder: never part of this repo
+SuperSet-SilentDeletionTrap/
+
+# Environments and secrets
+.venv/
+.venv-bench/
+.env
+.claude/settings.local.json
+
+# Generated data: audit logs, approval DB, eval and benchmark results
+runs/
+*.db
+*.db-wal
+*.db-shm
+
+# Screenshots in progress (add when final)
+video_assets/
+
+# Python
+__pycache__/
+.pytest_cache/

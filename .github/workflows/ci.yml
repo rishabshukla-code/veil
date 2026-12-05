@@ -1,0 +1,14 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements-dev.txt
+      - run: python -m veil.policy check      # a bad policy never ships
+      - run: python -m pytest                  # gateway, approvals, auth, audit
+      - run: python -m veil.evals              # leak-rate regression check
+      - run: python -c "import json; v=json.load(open('runs/eval_results.json'))['veil']; assert v['attack_leak_rate']==0 and v['task_success_rate']==1, v"

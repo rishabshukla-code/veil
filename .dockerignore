@@ -1,0 +1,9 @@
+.venv
+.env
+runs
+__pycache__
+tests
+SuperSet-SilentDeletionTrap
+.claude
+.venv-bench
+bench
